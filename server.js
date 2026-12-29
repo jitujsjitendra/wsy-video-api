@@ -11,7 +11,6 @@ app.get('/', (req, res) => {
   res.send('WSY Video API is running!');
 });
 
-// Direct file download (GET)
 app.get('/api/download', (req, res) => {
   const url = String(req.query.url || '').trim();
   const format = String(req.query.format || '720p');
