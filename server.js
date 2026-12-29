@@ -11,7 +11,7 @@ app.get('/', (req, res) => {
   res.send('WSY Video API is running!');
 });
 
-// Direct file download stream endpoint
+// Direct file download (GET)
 app.get('/api/download', (req, res) => {
   const url = String(req.query.url || '').trim();
   const format = String(req.query.format || '720p');
@@ -30,12 +30,10 @@ app.get('/api/download', (req, res) => {
     ext = 'mp3';
   }
 
-  // Browser ko force-download karne ke headers
   const filename = `wsy-video-${Date.now()}.${ext}`;
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
   res.setHeader('Content-Type', ext === 'mp3' ? 'audio/mpeg' : 'video/mp4');
 
-  // yt-dlp binary ko directly stream karna (-o -)
   const ytdlpBin = path.join(__dirname, 'node_modules', 'yt-dlp-exec', 'bin', 'yt-dlp');
   const args = [
     '-f', ytdlpFormat,
@@ -47,7 +45,6 @@ app.get('/api/download', (req, res) => {
   ];
 
   const proc = spawn(ytdlpBin, args);
-
   proc.stdout.pipe(res);
 
   proc.stderr.on('data', (chunk) => {
@@ -56,16 +53,15 @@ app.get('/api/download', (req, res) => {
 
   proc.on('error', (err) => {
     console.error('Spawn error:', err);
-    if (!res.headersSent) res.status(500).send('Server error');
+    if (!res.headersSent) res.status(500).send('Server error: ' + err.message);
   });
 
   proc.on('close', (code) => {
     if (code !== 0 && !res.headersSent) {
-      res.status(500).send('Download failed. Video may be restricted.');
+      res.status(500).send('Download failed. Video may be restricted or blocked.');
     }
   });
 
-  // Agar user beech mein cancel kar de to process band karein
   req.on('close', () => {
     if (!proc.killed) proc.kill();
   });
